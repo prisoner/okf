@@ -37,6 +37,19 @@ func Generate(root string) error {
 	})
 }
 
+const maxDescriptionRunes = 80
+
+func truncateDescription(desc string) string {
+	runes := []rune(desc)
+	if len(runes) <= maxDescriptionRunes {
+		return desc
+	}
+
+	// Reserve space for the ellipsis.
+	truncated := strings.TrimSpace(string(runes[:maxDescriptionRunes-len([]rune("…"))])) + "…"
+	return strings.ReplaceAll(truncated, "|", "\\|")
+}
+
 func generateForDir(root, dir string) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -100,10 +113,7 @@ func generateForDir(root, dir string) error {
 		sb.WriteString("| Title | Type | Description |\n")
 		sb.WriteString("|-------|------|-------------|\n")
 		for _, c := range concepts {
-			desc := c.description
-			if len(desc) > 80 {
-				desc = desc[:77] + "..."
-			}
+			desc := truncateDescription(c.description)
 			fmt.Fprintf(&sb, "| [%s](%s) | %s | %s |\n", c.title, c.filename, c.typeName, desc)
 		}
 		sb.WriteString("\n")
