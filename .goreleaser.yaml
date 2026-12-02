@@ -1,6 +1,4 @@
-# GoReleaser config. Triggered by the release.yml workflow on v*.*.* tags.
-# Builds multi-platform binaries for Linux, macOS, and Windows.
-# See https://goreleaser.com for documentation.
+# .goreleaser.yml
 version: 2
 
 project_name: okf
@@ -10,72 +8,27 @@ before:
     - go mod tidy
 
 builds:
-  - id: okf
-    main: ./cmd/okf
+  - main: ./cmd/okf        # 你的 main 包路径
     binary: okf
     env:
       - CGO_ENABLED=0
     goos:
-      - linux
-      - darwin
-      - windows
+      - linux              # 仅 Linux
     goarch:
-      - amd64
-      - arm64
-    ignore:
-      - goos: windows
-        goarch: arm64
-    flags:
-      - -trimpath
-    ldflags:
-      - -s -w
-      - -X main.version={{.Version}}
-      - -X main.commit={{.ShortCommit}}
-      - -X main.date={{.Date}}
+      - amd64              # 仅 64 位
 
 archives:
-  - id: default
-    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
-    formats: [tar.gz]
-    format_overrides:
-      - goos: windows
-        formats: [zip]
-    files:
-      - LICENSE
-      - README.md
+  - formats: [tar.gz]
+    # 可选：让归档文件名更清晰
+    name_template: >-
+      {{ .ProjectName }}_
+      {{- .Os }}_
+      {{- if eq .Arch "amd64" }}x86_64
+      {{- else }}{{ .Arch }}{{ end }}
 
 checksum:
   name_template: "checksums.txt"
   algorithm: sha256
-
-snapshot:
-  version_template: "{{ incpatch .Version }}-next"
-
-changelog:
-  use: github-native
-  sort: asc
-  groups:
-    - title: Features
-      regexp: '^.*?feat(\(.+\))?!?:.+$'
-      order: 0
-    - title: Fixes
-      regexp: '^.*?fix(\(.+\))?!?:.+$'
-      order: 1
-    - title: Other
-      order: 999
-
-sboms:
-  - artifacts: archive
-
-signs:
-  - cmd: cosign
-    args:
-      - sign-blob
-      - "--yes"
-      - "--bundle=${signature}"
-      - "${artifact}"
-    artifacts: checksum
-    output: true
 
 release:
   github:
@@ -84,27 +37,3 @@ release:
   draft: false
   prerelease: auto
   name_template: "v{{ .Version }}"
-
-# Publishes the okf cask to the tap on every non-prerelease release. The token
-# is a short-lived GitHub App installation token minted in release.yml; the
-# default Actions token cannot push to a second repository.
-homebrew_casks:
-  - name: okf
-    homepage: https://github.com/okfcli/okf
-    description: "Go CLI toolkit for the Open Knowledge Format (OKF), agentic-first and JSON-native"
-    skip_upload: auto
-    url:
-      verified: github.com/okfcli/okf/
-    # The binaries are not signed or notarized, so strip the Gatekeeper
-    # quarantine bit on macOS; without this, users get "okf is damaged and
-    # cannot be opened".
-    hooks:
-      post:
-        install: |
-          if OS.mac?
-            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/okf"]
-          end
-    repository:
-      owner: okfcli
-      name: homebrew-okf
-      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
